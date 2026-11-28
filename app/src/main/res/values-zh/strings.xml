@@ -80,4 +80,12 @@
     <string name="root_missing">未获 root 授权</string>
     <string name="root_help">无法取得 root 权限。请在 root 管理器中为本应用授权，然后重新打开应用。</string>
     <string name="root_bind_timeout">连接 root 服务超时</string>
+    <string name="metric_rsrp">参考信号接收功率</string>
+    <string name="metric_rsrq">参考信号接收质量</string>
+    <string name="metric_snr">信噪比</string>
+    <string name="beams">SSB 波束</string>
+    <string name="neighbors_header">邻区</string>
+    <string name="display_section">显示</string>
+    <string name="network_section">网络</string>
+    <string name="version">版本 %1$s</string>
 </resources>

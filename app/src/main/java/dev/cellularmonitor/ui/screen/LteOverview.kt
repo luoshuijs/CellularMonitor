@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -23,8 +20,13 @@ import dev.cellularmonitor.data.repository.appendHistory
 import dev.cellularmonitor.data.source.AndroidCellSource
 import dev.cellularmonitor.data.source.ReportedCell
 
+/** Collects the serving LTE cell Android reports, once precise location is granted. */
 @Composable
-internal fun LteOverview(content: @Composable (List<ReportedCell>) -> Unit) {
+internal fun LteOverview(
+    content: @Composable (
+        history: List<ReportedCell>, locationAllowed: Boolean, requestLocation: () -> Unit
+    ) -> Unit
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun permitted() =
@@ -49,13 +51,12 @@ internal fun LteOverview(content: @Composable (List<ReportedCell>) -> Unit) {
             }
         }
     }
-    content(history)
-    if (!allowed) TextButton(onClick = {
+    content(history, allowed) {
         request.launch(
             arrayOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION
             )
         )
-    }) { Text(stringResource(R.string.grant)) }
+    }
 }
