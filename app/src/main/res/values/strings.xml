@@ -80,4 +80,12 @@
     <string name="root_missing">Root unavailable</string>
     <string name="root_help">Root access is unavailable. Grant access in your root manager, then restart the app.</string>
     <string name="root_bind_timeout">Timed out connecting to the root service</string>
+    <string name="metric_rsrp">Reference signal power</string>
+    <string name="metric_rsrq">Reference signal quality</string>
+    <string name="metric_snr">Signal-to-noise ratio</string>
+    <string name="beams">SSB beams</string>
+    <string name="neighbors_header">Neighbors</string>
+    <string name="display_section">Display</string>
+    <string name="network_section">Network</string>
+    <string name="version">Version %1$s</string>
 </resources>

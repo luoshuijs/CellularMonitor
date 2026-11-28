@@ -23,4 +23,17 @@ class SignalScaleTest {
             assertNull(scale.grade(Double.NaN))
         }
     }
+
+    @Test fun positionsGiveEachGradeAnEqualFifthOfTheMeter() {
+        SignalScale.entries.forEach { scale ->
+            assertEquals(0f, scale.position(scale.floor - 10.0)!!, 0f)
+            assertEquals(1f, scale.position(scale.ceiling + 10.0)!!, 0f)
+            scale.cuts.forEachIndexed { index, cut ->
+                assertEquals((index + 1) / 5f, scale.position(cut.toDouble())!!, 1e-6f)
+            }
+            assertNull(scale.position(null))
+        }
+        // Halfway through the "weak" zone of NR RSRP, between -110 and -90 dBm.
+        assertEquals(0.3f, SignalScale.NR_POWER.position(-100.0)!!, 1e-6f)
+    }
 }

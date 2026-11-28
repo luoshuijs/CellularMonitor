@@ -36,6 +36,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cellularmonitor.R
+import dev.cellularmonitor.ui.component.groupShape
+import dev.cellularmonitor.ui.component.SectionHeader
+import dev.cellularmonitor.BuildConfig
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
 import dev.cellularmonitor.core.root.RootUnavailableException
 import dev.cellularmonitor.data.repository.NetworkChoice
 import dev.cellularmonitor.data.repository.NetworkPreference
@@ -81,6 +87,10 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
         .nestedScroll(scroll.nestedScrollConnection)) {
         LargeTopAppBar(
             title = { Text(stringResource(R.string.settings)) },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background
+            ),
             windowInsets = WindowInsets(0), scrollBehavior = scroll, navigationIcon = {
                 IconButton(onClick = back) {
                     Icon(
@@ -92,9 +102,10 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            SectionHeader(stringResource(R.string.display_section), Modifier.padding(bottom = 6.dp))
             val themes = listOf("auto", "light", "dark")
             val names = listOf(
                 stringResource(R.string.automatic),
@@ -106,7 +117,8 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
                 stringResource(R.string.appearance),
                 names[themeIndex],
                 names,
-                themeIndex
+                themeIndex,
+                shape = groupShape(0, 2)
             ) { setTheme(themes[it]) }
 
             val languages = listOf("", "zh-Hans", "en")
@@ -118,7 +130,8 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
                 stringResource(R.string.language),
                 labels.getOrNull(langIndex) ?: language,
                 labels,
-                langIndex
+                langIndex,
+                shape = groupShape(1, 2)
             ) { index ->
                 val key = languages[index]
                 if (Build.VERSION.SDK_INT >= 33)
@@ -129,7 +142,10 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
                     activity?.recreate()
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            SectionHeader(
+                stringResource(R.string.network_section),
+                Modifier.padding(top = 12.dp, bottom = 6.dp)
+            )
             val choices = listOf(NetworkChoice.NR_LTE, NetworkChoice.LTE, NetworkChoice.RESTORE)
             val modes = listOf(
                 stringResource(R.string.nr_lte),
@@ -190,6 +206,16 @@ internal fun SettingsScreen(theme: String, setTheme: (String) -> Unit, back: () 
                         )
                     }
                 },
+            )
+            Text(
+                "${stringResource(R.string.app_name)}  ·  " +
+                        stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 32.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }

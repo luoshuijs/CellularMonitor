@@ -4,20 +4,18 @@ import android.os.SystemClock
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -26,21 +24,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import dev.cellularmonitor.R
 import dev.cellularmonitor.data.model.lteDownlink
 import dev.cellularmonitor.data.repository.MeasurementRepository
+import dev.cellularmonitor.data.repository.MonitorState
 import dev.cellularmonitor.data.repository.serving
 import dev.cellularmonitor.data.source.ReportedCell
+import dev.cellularmonitor.ui.component.EmptyState
 import dev.cellularmonitor.ui.component.HomeTabs
-import dev.cellularmonitor.ui.component.RadioHeader
-import dev.cellularmonitor.ui.component.SignalHistory
+import dev.cellularmonitor.ui.component.MonitorTopBar
+import dev.cellularmonitor.ui.component.SectionHeader
+import dev.cellularmonitor.ui.component.SignalPanel
+import dev.cellularmonitor.ui.component.SpecGrid
+import dev.cellularmonitor.ui.component.StatusBanner
+import dev.cellularmonitor.ui.theme.AppTheme
+import dev.cellularmonitor.ui.theme.radioTitle
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private const val lightBarFlags =
     android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
@@ -48,13 +59,12 @@ private const val lightBarFlags =
 
 @Composable
 fun MonitorScreen(repository: MeasurementRepository) {
-    var showCells by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showCells by rememberSaveable { mutableStateOf(false) }
     val cellListSession = rememberCellListSession(repository)
     val state by repository.state.collectAsState()
-    val cell = state.serving
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(cell != null) {
-        while (cell != null) {
+    LaunchedEffect(Unit) {
+        while (true) {
             now = SystemClock.elapsedRealtime()
             delay(1000)
         }
@@ -62,7 +72,7 @@ fun MonitorScreen(repository: MeasurementRepository) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("display", 0) }
     var theme by remember { mutableStateOf(prefs.getString("theme", "auto") ?: "auto") }
-    var settings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(settings) { settings = false }
     val dark = when (theme) {
         "dark" -> true; "light" -> false; else -> isSystemInDarkTheme()
@@ -73,62 +83,36 @@ fun MonitorScreen(repository: MeasurementRepository) {
             if (dark) 0 else lightBarFlags, lightBarFlags
         )
     }
-    val scheme = if (dark) darkColorScheme(primary = Color(0xff89dcce))
-    else lightColorScheme(primary = Color(0xff006b60))
-    MaterialTheme(colorScheme = scheme) {
-        var dialogMessage by androidx.compose.runtime.saveable.rememberSaveable {
-            mutableStateOf<String?>(
-                null
-            )
-        }
-        LaunchedEffect(state.errorDetail) {
-            state.errorDetail?.let { dialogMessage = it }
-        }
-        dialogMessage?.let { message ->
-            AlertDialog(
-                onDismissRequest = { dialogMessage = null },
-                title = { Text(stringResource(R.string.collection_error)) },
-                text = { Text(message) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        dialogMessage = null
-                    }) { Text(stringResource(android.R.string.ok)) }
-                },
-            )
-        }
-        Scaffold(bottomBar = { if (!settings) HomeTabs(showCells) { showCells = it } }) { padding ->
-            Column(Modifier
-                .fillMaxSize()
-                .padding(padding)) {
-                val openSettings = { settings = true }
-                if (settings) {
-                    SettingsScreen(
-                        theme,
-                        { theme = it; prefs.edit().putString("theme", it).apply() }) {
-                        settings = false
-                    }
-                } else if (showCells) {
-                    CellListScreen(cellListSession, openSettings)
-                } else {
-                    if (cell == null) {
-                        LteOverview { history ->
-                            val fallback = history.lastOrNull()
-                            RadioHeader(
-                                fallback?.radio,
-                                fallback?.let { R.string.source_android },
-                                openSettings,
-                                state.status
-                            )
-                            if (fallback != null) ServingOverview(
-                                fallback,
-                                history,
-                                SystemClock.elapsedRealtime()
-                            )
-
+    AppTheme(dark) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = { if (!settings) HomeTabs(showCells) { showCells = it } }
+        ) { padding ->
+            val screen = when {
+                settings -> Screen.SETTINGS
+                showCells -> Screen.CELLS
+                else -> Screen.OVERVIEW
+            }
+            Crossfade(
+                screen,
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .wrapContentWidth()
+                    .widthIn(max = 640.dp),
+                animationSpec = tween(180), label = "screen"
+            ) { target ->
+                Column(Modifier.fillMaxSize()) {
+                    val openSettings = { settings = true }
+                    when (target) {
+                        Screen.SETTINGS -> SettingsScreen(
+                            theme,
+                            { theme = it; prefs.edit().putString("theme", it).apply() }) {
+                            settings = false
                         }
-                    } else {
-                        RadioHeader(cell.radio, R.string.source_qmi, openSettings)
-                        ServingOverview(cell, state.history, now)
+
+                        Screen.CELLS -> CellListScreen(cellListSession, openSettings)
+                        Screen.OVERVIEW -> Overview(state, now, openSettings)
                     }
                 }
             }
@@ -136,73 +120,99 @@ fun MonitorScreen(repository: MeasurementRepository) {
     }
 }
 
+private enum class Screen { OVERVIEW, CELLS, SETTINGS }
+
 @Composable
-private fun ServingOverview(cell: ReportedCell, history: List<ReportedCell>, now: Long) {
+private fun Overview(state: MonitorState, now: Long, openSettings: () -> Unit) {
+    val cell = state.serving
+    val scroll = rememberScrollState()
+    if (cell != null) {
+        MonitorTopBar(
+            radioTitle(cell.radio), stringResource(R.string.source_qmi), cell.timestamp, now,
+            openSettings, scrolled = scroll.canScrollBackward
+        )
+        ServingOverview(cell, state.history, now, scroll)
+        return
+    }
+    // Without a modem reading, fall back to the serving LTE cell Android reports.
+    LteOverview { history, locationAllowed, requestLocation ->
+        val fallback = history.lastOrNull()
+        val status = state.status.ifBlank { stringResource(R.string.wait_source) }
+        if (fallback != null) {
+            MonitorTopBar(
+                radioTitle(fallback.radio), stringResource(R.string.source_android),
+                fallback.timestamp, now, openSettings, scrolled = scroll.canScrollBackward
+            )
+            ServingOverview(fallback, history, now, scroll) {
+                StatusBanner(status, state.errorDetail, R.drawable.ic_info)
+            }
+        } else {
+            MonitorTopBar(stringResource(R.string.app_name), null, null, now, openSettings)
+            EmptyState(
+                R.drawable.ic_signal, status, state.errorDetail,
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                action = if (locationAllowed) null else {
+                    { LocationButton(requestLocation) }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LocationButton(onClick: () -> Unit) {
+    FilledTonalButton(onClick, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        Icon(
+            painterResource(R.drawable.ic_location), null,
+            Modifier
+                .padding(end = 8.dp)
+                .size(ButtonDefaults.IconSize)
+        )
+        Text(stringResource(R.string.grant))
+    }
+}
+
+@Composable
+private fun ServingOverview(
+    cell: ReportedCell, history: List<ReportedCell>, now: Long, scroll: ScrollState,
+    header: @Composable ColumnScope.() -> Unit = {}
+) {
     val lte = cell.radio == "LTE"
     val downlink = if (lte) lteDownlink(cell.channel) else null
     val band = cell.band ?: downlink?.band
     val frequency = cell.frequencyKhz ?: cell.channel?.let { downlink?.frequencyKhz(it) }
     Column(
         Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SignalHistory(cell, history, now)
-        Text(
-            stringResource(if (lte) R.string.lte_serving else R.string.nr_serving),
-            style = MaterialTheme.typography.titleLarge
+        header()
+        SignalPanel(cell, history, now)
+        SectionHeader(stringResource(if (lte) R.string.lte_serving else R.string.nr_serving))
+        SpecGrid(
+            listOf(
+                "PLMN" to cell.plmn,
+                "PCI" to cell.pci?.toString(),
+                (if (lte) "ECI" else "NCI") to cell.identity?.toString(),
+                "TAC" to cell.tac?.toString(),
+            )
         )
-        Card {
-            Column(Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)) {
-                Field("PLMN", cell.plmn)
-                Field("PCI", cell.pci)
-                Field(if (lte) "ECI" else "NCI", cell.identity)
-                Field("TAC", cell.tac)
-            }
-        }
-        Text(stringResource(R.string.radio), style = MaterialTheme.typography.titleLarge)
-        Card {
-            Column(Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)) {
-                Field(stringResource(R.string.band), band?.let { if (lte) "B$it" else "n$it" })
-                Field(if (lte) "EARFCN" else "NR-ARFCN", cell.channel)
-                Field(
-                    stringResource(R.string.frequency),
-                    frequency?.let { "%.3f MHz".format(it / 1000.0) })
-                Field(stringResource(R.string.bandwidth), cell.bandwidthKhz?.let {
-                    if (it % 1000 == 0) "${it / 1000} MHz" else "%.1f MHz".format(it / 1000.0)
-                })
-            }
-        }
-    }
-}
-
-@Composable
-private fun Field(label: String, value: Any?) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value?.toString() ?: "—", fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-internal fun MonitorStatusCard(status: String, modifier: Modifier = Modifier) {
-    if (status.isBlank()) return
-    Card(modifier.fillMaxWidth()) {
-        Text(
-            status, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.bodyMedium
+        SectionHeader(stringResource(R.string.radio))
+        SpecGrid(
+            listOf(
+                stringResource(R.string.band) to band?.let { if (lte) "B$it" else "n$it" },
+                (if (lte) "EARFCN" else "NR-ARFCN") to cell.channel?.toString(),
+                stringResource(R.string.frequency) to
+                        frequency?.let { String.format(Locale.ROOT, "%.3f MHz", it / 1000.0) },
+                stringResource(R.string.bandwidth) to cell.bandwidthKhz?.let {
+                    if (it % 1000 == 0) "${it / 1000} MHz"
+                    else String.format(Locale.ROOT, "%.1f MHz", it / 1000.0)
+                },
+            )
         )
     }
 }
-
