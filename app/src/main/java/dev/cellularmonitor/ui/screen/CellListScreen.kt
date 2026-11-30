@@ -35,9 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.TextStyle
 import dev.cellularmonitor.ui.component.gradeName
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import dev.cellularmonitor.R
 import dev.cellularmonitor.data.source.NrBeam
 import dev.cellularmonitor.data.source.ReportedCell
@@ -106,9 +103,6 @@ internal fun CellListScreen(session: CellListSession, openSettings: () -> Unit) 
         EmptyState(
             R.drawable.nav_cells, status,
             if (session.locationAllowed) null else stringResource(R.string.location_info),
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
             action = if (session.locationAllowed) null else {
                 { LocationButton(requestLocation) }
             }
