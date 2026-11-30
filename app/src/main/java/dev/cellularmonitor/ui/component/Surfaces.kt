@@ -151,7 +151,9 @@ internal fun EmptyState(
     action: (@Composable () -> Unit)? = null
 ) {
     Column(
-        modifier.padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 72.dp),
+        modifier
+            .fillMaxWidth()
+            .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 72.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
     ) {

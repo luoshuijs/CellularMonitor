@@ -35,6 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.TextStyle
 import dev.cellularmonitor.ui.component.gradeName
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import dev.cellularmonitor.R
 import dev.cellularmonitor.data.source.NrBeam
 import dev.cellularmonitor.data.source.ReportedCell
@@ -89,43 +92,41 @@ internal fun CellListScreen(session: CellListSession, openSettings: () -> Unit) 
     )
     val secureFrames = eligible.maxOfOrNull { reports[it]?.secureNrFrames ?: 0 } ?: 0
     val secureStatus = context.getString(R.string.secure, secureFrames)
+    if (selected == null) {
+        val status = when {
+            preparing -> context.getString(R.string.loading)
+            secureFrames > 0 -> secureStatus
+            eligible.any { it !in reports } -> context.getString(R.string.loading)
+            eligible.any { reports[it]?.cells?.isNotEmpty() == true } ->
+                context.getString(R.string.expired)
+
+            else -> eligible.firstNotNullOfOrNull { reports[it]?.message?.takeIf(String::isNotBlank) }
+                ?: context.getString(R.string.empty)
+        }
+        EmptyState(
+            R.drawable.nav_cells, status,
+            if (session.locationAllowed) null else stringResource(R.string.location_info),
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            action = if (session.locationAllowed) null else {
+                { LocationButton(requestLocation) }
+            }
+        )
+        return
+    }
     LazyColumn(
         state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!session.locationAllowed && selected != null) item(key = "location") {
+        if (!session.locationAllowed) item(key = "location") {
             StatusBanner(
                 stringResource(R.string.grant), stringResource(R.string.location_info),
                 R.drawable.ic_location, Modifier.animateItem()
             ) {
                 Box(Modifier.padding(top = 6.dp)) { LocationButton(requestLocation) }
             }
-        }
-        if (selected == null) {
-            item(key = "status") {
-                val status = when {
-                    preparing -> context.getString(R.string.loading)
-                    secureFrames > 0 -> secureStatus
-                    eligible.any { it !in reports } -> context.getString(R.string.loading)
-                    eligible.any { reports[it]?.cells?.isNotEmpty() == true } ->
-                        context.getString(R.string.expired)
-
-                    else -> eligible.firstNotNullOfOrNull { reports[it]?.message?.takeIf(String::isNotBlank) }
-                        ?: context.getString(R.string.empty)
-                }
-                EmptyState(
-                    R.drawable.nav_cells, status,
-                    if (session.locationAllowed) null else stringResource(R.string.location_info),
-                    Modifier
-                        .fillParentMaxHeight(.85f)
-                        .animateItem(),
-                    action = if (session.locationAllowed) null else {
-                        { LocationButton(requestLocation) }
-                    }
-                )
-            }
-            return@LazyColumn
         }
         val (neighbors, serving) = selected.cells.partition { it.role == R.string.neighbor }
         items(serving, key = { it.key }) { ServingCellCard(it, Modifier.animateItem()) }
