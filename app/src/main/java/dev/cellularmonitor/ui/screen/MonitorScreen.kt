@@ -150,9 +150,6 @@ private fun Overview(state: MonitorState, now: Long, openSettings: () -> Unit) {
             MonitorTopBar(stringResource(R.string.app_name), null, null, now, openSettings)
             EmptyState(
                 R.drawable.ic_signal, status, state.errorDetail,
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
                 action = if (locationAllowed) null else {
                     { LocationButton(requestLocation) }
                 }
